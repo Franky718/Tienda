@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FreshControl - Sistema Agrícola Completo</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Nunito', sans-serif; }
+    .tab-active { background: #1b5e20; color: white; }
+    .toast { animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s; }
+    @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(0,0,0,0.15); transition: all 0.2s ease; }
+    .stock-badge { font-size: 0.7rem; background: #e8f5e9; border-radius: 20px; padding: 2px 8px; display: inline-block; }
+    .stock-low { background: #ffebee; color: #c62828; font-weight: bold; }
+    .product-image { font-size: 3rem; background: linear-gradient(145deg, #f5f5f5, #e0e0e0); border-radius: 60px; width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); transition: transform 0.2s; }
+    .card-hover:hover .product-image { transform: scale(1.05); }
+  </style>
+<body class="h-full bg-[#f0f4e8]">
+<div id="app" class="h-full w-full overflow-auto">
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden"></div>
+  <header class="bg-[#1b5e20] text-white p-4 shadow-lg">
+    <div class="max-w-6xl mx-auto flex items-center justify-between flex-wrap gap-2">
+      <div><h1 id="storeName" class="text-2xl font-800">🥬 Mi Tienda de Alimentos</h1><p id="storeSlogan" class="text-green-200 text-sm">Frescura y calidad todos los días</p></div>
+      <div class="text-right"><p class="text-xs text-green-200">Fecha de hoy</p><p id="todayDate" class="font-700 text-lg"></p></div>
+    </div>
+  </header>
+
+  <nav class="bg-white shadow sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto flex overflow-x-auto">
+      <button onclick="switchTab('catalogo')" id="tab-catalogo" class="tab-active px-5 py-3 font-600 text-sm whitespace-nowrap">🛒 Catálogo</button>
+      <button onclick="switchTab('operaciones')" id="tab-operaciones" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">📋 Ventas + Compras + Facturación</button>
+      <button onclick="switchTab('distribucion')" id="tab-distribucion" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">🚚 Distribución</button>
+      <button onclick="switchTab('stock')" id="tab-stock" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">📊 Inventario</button>
+      <button onclick="switchTab('promociones')" id="tab-promociones" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">🎉 Promociones</button>
+      <button onclick="switchTab('proveedores')" id="tab-proveedores" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">🤝 Proveedores</button>
+      <button onclick="switchTab('resumen')" id="tab-resumen" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">📊 Resumen</button>
+      <button onclick="switchTab('contacto')" id="tab-contacto" class="px-5 py-3 font-600 text-sm whitespace-nowrap text-gray-600 hover:bg-green-50">📱 Contacto</button>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto p-4">
+    <!-- Banner promocional -->
+    <div id="promoBanner" class="hidden mb-4 bg-gradient-to-r from-[#f57f17] via-[#ff6f00] to-[#e65100] rounded-xl p-4 shadow-lg animate-pulse">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div class="text-white flex-1"><p class="text-sm font-600">🎉 ¡OFERTA DEL DÍA!</p><h3 id="bannerTitle" class="text-lg font-800">Frutas Frescas</h3><p id="bannerDesc" class="text-sm opacity-90">20% de descuento</p></div>
+        <div class="bg-white text-center rounded-lg px-4 py-2"><p class="text-[#f57f17] font-800 text-2xl" id="discountBadge">-20%</p></div>
+      </div>
+    </div>
+
+    <!-- CATÁLOGO PRINCIPAL -->
+    <section id="section-catalogo">
+      <h2 class="text-xl font-700 text-[#1b5e20] mb-4">🍏 Catálogo de Productos - Stock en tiempo real</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4" id="catalogGrid"></div>
+      <div class="mt-4 text-center text-sm text-gray-500">⭐ Haz clic en cualquier producto para venderlo rápidamente</div>
+    </section>
+
+    <!-- OPERACIONES UNIFICADAS -->
+    <section id="section-operaciones" class="hidden">
+      <h2 class="text-xl font-700 text-[#1b5e20] mb-4">💰 Movimientos Integrados</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Venta -->
+        <div class="bg-white rounded-2xl shadow-lg p-5 border-t-4 border-green-600">
+          <h3 class="text-lg font-800 text-green-700 mb-3">🛒 Registrar Venta</h3>
+          <form id="saleForm" class="space-y-3">
+            <div><label class="block text-sm font-600">Producto</label><select id="saleProduct" class="w-full border rounded-lg p-2" required></select></div>
+            <div><label class="block text-sm font-600">Cantidad</label><input type="number" id="saleQty" min="0.1" step="0.1" class="w-full border rounded-lg p-2" placeholder="1" required></div>
+            <div><label class="block text-sm font-600">Precio Total</label><div class="flex gap-2"><input type="number" id="salePrice" min="1" step="0.5" class="flex-1 border rounded-lg p-2" placeholder="50"><select id="saleCurrency" class="border rounded-lg p-2"><option>MXN</option><option>USD</option></select></div></div>
+            <div><label class="block text-sm font-600">Cliente</label><input type="text" id="saleClient" class="w-full border rounded-lg p-2" placeholder="Nombre"></div>
+            <div><label class="block text-sm font-600">Método de Pago</label><select id="salePayment" class="w-full border rounded-lg p-2"><option value="efectivo">💵 Efectivo</option><option value="tarjeta">💳 Tarjeta</option><option value="whatsapp_pay">📱 WhatsApp Pay</option></select></div>
+            <button type="submit" class="w-full bg-green-700 text-white py-2 rounded-xl font-700 hover:bg-green-800">✅ Vender</button>
+          </form>
+        </div>
+        <!-- Compra -->
+        <div class="bg-white rounded-2xl shadow-lg p-5 border-t-4 border-orange-600">
+          <h3 class="text-lg font-800 text-orange-700 mb-3">📦 Registrar Compra</h3>
+          <form id="purchaseForm" class="space-y-3">
+            <div><label class="block text-sm font-600">Producto</label><select id="purchaseProduct" class="w-full border rounded-lg p-2" required></select></div>
+            <div><label class="block text-sm font-600">Cantidad</label><input type="number" id="purchaseQty" min="0.1" step="0.1" class="w-full border rounded-lg p-2" placeholder="10" required></div>
+            <div><label class="block text-sm font-600">Costo Total</label><input type="number" id="purchaseCost" min="1" step="0.5" class="w-full border rounded-lg p-2" placeholder="200"></div>
+            <div><label class="block text-sm font-600">Proveedor</label><input type="text" id="purchaseSupplier" class="w-full border rounded-lg p-2" placeholder="Nombre proveedor"></div>
+            <button type="submit" class="w-full bg-orange-600 text-white py-2 rounded-xl font-700 hover:bg-orange-700">➕ Comprar</button>
+          </form>
+        </div>
+        <!-- Facturación -->
+        <div class="bg-white rounded-2xl shadow-lg p-5 border-t-4 border-blue-600">
+          <h3 class="text-lg font-800 text-blue-700 mb-3">📄 Generar Factura</h3>
+          <form id="invoiceForm" class="space-y-3">
+            <div><label class="block text-sm font-600">Cliente</label><input type="text" id="invoiceClient" class="w-full border rounded-lg p-2" placeholder="Cliente" required></div>
+            <div><label class="block text-sm font-600">Folio</label><input type="text" id="invoiceNumber" class="w-full border rounded-lg p-2" placeholder="FAC-001" required></div>
+            <div><label class="block text-sm font-600">Producto</label><select id="invoiceProduct" class="w-full border rounded-lg p-2" required></select></div>
+            <div><label class="block text-sm font-600">Cantidad</label><input type="number" id="invoiceQty" step="0.1" class="w-full border rounded-lg p-2" required></div>
+            <div><label class="block text-sm font-600">Precio Unitario</label><input type="number" id="invoicePrice" class="w-full border rounded-lg p-2" required></div>
+            <div><label class="block text-sm font-600">Impuesto (%)</label><input type="number" id="invoiceTax" value="16" class="w-full border rounded-lg p-2"></div>
+            <button type="submit" class="w-full bg-blue-700 text-white py-2 rounded-xl font-700">📑 Emitir Factura</button>
+          </form>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4 mt-4"><h3 class="font-700">📋 Movimientos de Hoy</h3><div id="dailyMovementsList" class="max-h-64 overflow-auto space-y-2"></div></div>
+      <div class="bg-white rounded-xl shadow p-4 mt-4"><h3 class="font-700">🧾 Facturas de Hoy</h3><div id="invoicesList" class="space-y-2"></div></div>
+    </section>
+
+    <!-- DISTRIBUCIÓN -->
+    <section id="section-distribucion" class="hidden"><h2 class="text-xl font-700 text-[#1b5e20] mb-4">🚚 Entregas Pendientes</h2><div id="deliveryList"></div><p id="noDeliveries" class="text-gray-500">Sin entregas</p></section>
+
+    <!-- INVENTARIO -->
+    <section id="section-stock" class="hidden"><h2 class="text-xl font-700 text-[#1b5e20] mb-4">📊 Control de Inventario</h2><div class="bg-white rounded-xl p-4 shadow overflow-auto"><table class="min-w-full text-sm"><thead class="bg-gray-100"><tr><th>Producto</th><th>Stock</th><th>Estado</th><th>Ajuste</th></tr></thead><tbody id="inventoryTableBody"></tbody>}</div><div id="lowStockWarning" class="mt-3 p-2 bg-red-50 hidden rounded"></div></section>
+
+    <!-- PROMOCIONES (con formulario) -->
+    <section id="section-promociones" class="hidden">
+      <h2 class="text-xl font-700 text-[#1b5e20] mb-4">🎉 Promociones</h2>
+      <div class="bg-white rounded-xl p-4 shadow mb-4">
+        <h3 class="font-700 mb-2">Crear nueva promoción</h3>
+        <form id="promoForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="promoName" placeholder="Nombre / Categoría" class="border rounded-lg p-2" required>
+            <input type="number" id="promoDiscount" placeholder="Descuento %" min="1" max="100" class="border rounded-lg p-2" required>
+            <input type="date" id="promoDate" class="border rounded-lg p-2" required>
+            <input type="text" id="promoMessage" placeholder="Mensaje" class="border rounded-lg p-2">
+          </div>
+          <button type="submit" class="bg-[#f57f17] text-white py-2 rounded-lg w-full">🎁 Guardar Promoción</button>
+        </form>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow"><h3 class="font-700 mb-2">Promociones activas</h3><div id="activePromosList"></div></div>
+    </section>
+
+    <!-- PROVEEDORES (con formulario) -->
+    <section id="section-proveedores" class="hidden">
+      <h2 class="text-xl font-700 text-[#1b5e20] mb-4">🤝 Proveedores</h2>
+      <div class="bg-white rounded-xl p-4 shadow mb-4">
+        <h3 class="font-700 mb-2">Registrar proveedor</h3>
+        <form id="supplierForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="supplierName" placeholder="Nombre" class="border rounded-lg p-2" required>
+            <input type="tel" id="supplierPhone" placeholder="Teléfono" class="border rounded-lg p-2">
+            <input type="email" id="supplierEmail" placeholder="Email" class="border rounded-lg p-2">
+            <input type="text" id="supplierRFC" placeholder="RFC" class="border rounded-lg p-2">
+          </div>
+          <textarea id="supplierAddress" placeholder="Dirección" class="border rounded-lg p-2 w-full"></textarea>
+          <button type="submit" class="bg-[#1b5e20] text-white py-2 rounded-lg w-full">➕ Agregar Proveedor</button>
+        </form>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow"><h3 class="font-700 mb-2">Lista de proveedores</h3><div id="suppliersList"></div></div>
+    </section>
+
+    <!-- RESUMEN COMPLETO -->
+    <section id="section-resumen" class="hidden">
+      <h2 class="text-xl font-700 text-[#1b5e20] mb-4">📊 Resumen del Día</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+        <div class="bg-white p-4 rounded-xl shadow text-center"><p class="text-3xl font-800 text-green-700" id="totalSales">$0</p><p>Ventas Hoy</p></div>
+        <div class="bg-white p-4 rounded-xl shadow text-center"><p class="text-3xl font-800 text-orange-700" id="totalPurchases">$0</p><p>Compras Hoy</p></div>
+        <div class="bg-white p-4 rounded-xl shadow text-center"><p class="text-3xl font-800 text-blue-700" id="totalProfit">$0</p><p>Ganancia Neta</p></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <div class="bg-white p-4 rounded-xl shadow"><canvas id="salesChart" height="200"></canvas></div>
+        <div class="bg-white p-4 rounded-xl shadow"><canvas id="categoryChart" height="200"></canvas></div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow"><h3 class="font-700 mb-2">Movimientos detallados</h3><div id="allMovements" class="max-h-64 overflow-auto space-y-1"></div></div>
+    </section>
+
+    <!-- CONTACTO + REDES SOCIALES -->
+    <section id="section-contacto" class="hidden">
+      <h2 class="text-xl font-700 text-[#1b5e20] mb-4">📱 Contacto y Redes Sociales</h2>
+      <div class="bg-white rounded-xl p-4 shadow mb-4">
+        <h3 class="font-700 mb-2">Configurar redes</h3>
+        <form id="socialForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="url" id="facebookUrl" placeholder="Facebook URL" class="border rounded-lg p-2">
+            <input type="text" id="instagramUrl" placeholder="Instagram usuario" class="border rounded-lg p-2">
+            <input type="text" id="tiktokUrl" placeholder="TikTok usuario" class="border rounded-lg p-2">
+            <input type="url" id="youtubeUrl" placeholder="YouTube URL" class="border rounded-lg p-2">
+          </div>
+          <button type="submit" class="bg-[#1b5e20] text-white py-2 rounded-lg w-full">💾 Guardar Redes</button>
+        </form>
+      </div>
+      <div class="grid grid-cols-2 gap-4 text-center">
+        <div><div id="whatsappQR"></div><a id="whatsappLink" target="_blank" class="inline-block mt-2 bg-green-500 text-white px-4 py-2 rounded">📱 WhatsApp</a></div>
+        <div><a id="facebookLink" target="_blank" class="inline-block bg-blue-700 text-white px-4 py-2 rounded">📘 Facebook</a></div>
+        <div><a id="instagramLink" target="_blank" class="inline-block bg-pink-600 text-white px-4 py-2 rounded">📸 Instagram</a></div>
+        <div><a id="tiktokLink" target="_blank" class="inline-block bg-gray-800 text-white px-4 py-2 rounded">🎵 TikTok</a></div>
+        <div><a id="youtubeLink" target="_blank" class="inline-block bg-red-600 text-white px-4 py-2 rounded">📺 YouTube</a></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // ===================== PRODUCTOS =====================
+  const PRODUCTS = [
+    { name: "Tomate Rojo", emoji: "🍅", price: 35, unit: "kg", category: "Verduras" }, { name: "Cebolla Blanca", emoji: "🧅", price: 25, unit: "kg", category: "Verduras" },
+    { name: "Lechuga Fresca", emoji: "🥬", price: 22, unit: "kg", category: "Verduras" }, { name: "Aguacate Hass", emoji: "🥑", price: 80, unit: "kg", category: "Frutas" },
+    { name: "Plátano", emoji: "🍌", price: 18, unit: "kg", category: "Frutas" }, { name: "Manzana Roja", emoji: "🍎", price: 42, unit: "kg", category: "Frutas" },
+    { name: "Fresa", emoji: "🍓", price: 65, unit: "kg", category: "Frutas" }, { name: "Queso Fresco", emoji: "🧀", price: 95, unit: "kg", category: "Lácteos" },
+    { name: "Pollo Entero", emoji: "🍗", price: 85, unit: "kg", category: "Proteínas" }, { name: "Arroz Blanco", emoji: "🍚", price: 28, unit: "pz", category: "Cereales" },
+    { name: "Frijol Negro", emoji: "🫘", price: 38, unit: "kg", category: "Legumbres" }, { name: "Pan Blanco", emoji: "🍞", price: 45, unit: "pz", category: "Panadería" },
+    { name: "Zanahoria", emoji: "🥕", price: 20, unit: "kg", category: "Verduras" }, { name: "Piña", emoji: "🍍", price: 55, unit: "kg", category: "Frutas" },
+    { name: "Brócoli", emoji: "🥦", price: 38, unit: "kg", category: "Verduras" }, { name: "Papa", emoji: "🥔", price: 18, unit: "kg", category: "Verduras" }
+  ];
+
+  // ===================== INVENTARIO =====================
+  let inventory = {};
+  const STOCK_THRESHOLD = 20;
+  let notifiedLowStockThisSession = new Set();
+
+  function initInventory() {
+    const stored = localStorage.getItem("freshcontrol_inventory");
+    if(stored) inventory = JSON.parse(stored);
+    else { PRODUCTS.forEach(p => { inventory[p.name] = Math.floor(Math.random() * (100 - 25 + 1) + 25); }); saveInventory(); }
+  }
+  function saveInventory() { localStorage.setItem("freshcontrol_inventory", JSON.stringify(inventory)); }
+  function getStock(name) { return inventory[name] || 0; }
+  function updateStock(name, delta) { 
+    if(!inventory[name]) inventory[name] = 0;
+    let newStock = inventory[name] + delta;
+    if(newStock < 0) newStock = 0;
+    inventory[name] = newStock;
+    saveInventory();
+    renderCatalogStock();
+    renderInventoryTable();
+    checkLowStockAndNotify();
+    return newStock;
+  }
+  function getProductUnit(name) { let p = PRODUCTS.find(p=>p.name===name); return p ? p.unit : "kg"; }
+  function checkLowStockAndNotify() {
+    let lowList = PRODUCTS.filter(p => getStock(p.name) <= STOCK_THRESHOLD).map(p=>`${p.name} (${getStock(p.name)})`);
+    let warnDiv = document.getElementById("lowStockWarning");
+    if(warnDiv) { if(lowList.length) { warnDiv.classList.remove("hidden"); warnDiv.innerHTML = `⚠️ Stock bajo: ${lowList.join(", ")}`; } else warnDiv.classList.add("hidden"); }
+    if(Notification.permission === "granted") {
+      PRODUCTS.forEach(p => { let s = getStock(p.name); if(s <= STOCK_THRESHOLD && !notifiedLowStockThisSession.has(p.name+new Date().toDateString())) { notifiedLowStockThisSession.add(p.name+new Date().toDateString()); new Notification("Stock bajo", { body: `${p.name} solo ${s} ${p.unit}` }); } });
+    }
+  }
+
+  // ===================== WHATSAPP =====================
+  async function sendWhatsAppSaleNotification(sale) {
+    const config = window.elementSdk?.config || {};
+    const adminNumber = config.whatsapp_number || "521234567890";
+    let msg = `🛒 *NUEVA VENTA*%0AProducto: ${sale.product_name}%0ACantidad: ${sale.quantity}%0ATotal: $${sale.price}%0ACliente: ${sale.client}`;
+    window.open(`https://wa.me/${adminNumber}?text=${msg}`, '_blank');
+  }
+
+  // ===================== DATA SDK =====================
+  let allRecords = [];
+  let currentTab = 'catalogo';
+  let salesChart = null, categoryChart = null;
+  let promotions = [], suppliers = [], invoices = [];
+  let socialLinks = { facebook: "", instagram: "", tiktok: "", youtube: "" };
+  const defaultConfig = { store_name: "FreshControl", whatsapp_number: "521234567890", store_slogan: "Frescura y calidad" };
+  window.elementSdk.init({ defaultConfig, onConfigChange: async (config) => {
+    document.getElementById('storeName').textContent = '🥬 ' + (config.store_name || defaultConfig.store_name);
+    document.getElementById('storeSlogan').textContent = config.store_slogan || defaultConfig.store_slogan;
+    updateWhatsApp(config.whatsapp_number || defaultConfig.whatsapp_number);
+  }, mapToCapabilities: () => ({}) });
+  const dataHandler = { onDataChanged(data) { allRecords = data; renderDailyMovements(); renderDeliveries(); renderFullSummary(); } };
+  (async () => { await window.dataSdk.init(dataHandler); })();
+
+  function switchTab(tab) { currentTab = tab; document.querySelectorAll('[id^="section-"]').forEach(s => s.classList.add('hidden')); document.getElementById(`section-${tab}`).classList.remove('hidden'); document.querySelectorAll('nav button').forEach(b => { b.classList.remove('tab-active'); b.classList.add('text-gray-600'); }); document.getElementById(`tab-${tab}`).classList.add('tab-active'); if(tab === 'stock') renderInventoryTable(); if(tab === 'operaciones') renderDailyMovements(); if(tab === 'resumen') renderFullSummary(); }
+  function showToast(msg, color='green') { let t = document.getElementById('toast'); t.innerHTML = `<div class="toast bg-${color === 'green' ? '[#1b5e20]' : '[#c62828]'} text-white px-4 py-2 rounded-lg shadow-lg text-sm">${msg}</div>`; t.classList.remove('hidden'); setTimeout(()=>t.classList.add('hidden'),3000); }
+  function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+  // Catálogo
+  function renderCatalogStock() {
+    const grid = document.getElementById('catalogGrid');
+    if(!grid) return;
+    grid.innerHTML = PRODUCTS.map(p => {
+      let stock = getStock(p.name);
+      return `<div class="bg-white rounded-xl p-3 shadow card-hover text-center cursor-pointer" onclick="quickSale('${p.name}', ${p.price})">
+        <div class="product-image">${p.emoji}</div>
+        <p class="font-700 text-sm mt-2">${p.name}</p>
+        <p class="text-green-700 font-800">$${p.price}/${p.unit}</p>
+        <div class="mt-1"><span class="stock-badge ${stock <= STOCK_THRESHOLD ? 'stock-low' : ''}">📦 ${stock} ${p.unit}</span></div>
+      </div>`;
+    }).join('');
+  }
+  function quickSale(name, price) { document.getElementById('saleProduct').value = name; document.getElementById('salePrice').value = price; document.getElementById('saleQty').value = 1; switchTab('operaciones'); }
+  function populateSelects() { let opts = PRODUCTS.map(p => `<option value="${p.name}">${p.emoji} ${p.name}</option>`).join(''); document.getElementById('saleProduct').innerHTML = opts; document.getElementById('purchaseProduct').innerHTML = opts; document.getElementById('invoiceProduct').innerHTML = opts; }
+
+  // VENTAS
+  document.getElementById('saleForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    let product = document.getElementById('saleProduct').value;
+    let qty = parseFloat(document.getElementById('saleQty').value);
+    let price = parseFloat(document.getElementById('salePrice').value);
+    let client = document.getElementById('saleClient').value || "Cliente";
+    let currency = document.getElementById('saleCurrency').value;
+    let payment = document.getElementById('salePayment').value;
+    if(qty <= 0 || price <= 0) { showToast("Datos inválidos", "red"); return; }
+    if(getStock(product) < qty) { showToast(`Stock insuficiente: solo ${getStock(product)} ${getProductUnit(product)}`, "red"); return; }
+    const result = await window.dataSdk.create({ type: 'sale', product_name: product, quantity: qty, price, currency, payment_method: payment, client, date: todayStr(), status: 'pendiente' });
+    if(result.isOk) {
+      updateStock(product, -qty);
+      showToast(`Venta registrada. Stock restante: ${getStock(product)}`, "green");
+      await sendWhatsAppSaleNotification({ product_name: product, quantity: qty, price, client });
+      document.getElementById('saleForm').reset(); document.getElementById('saleQty').value = '1';
+      renderDailyMovements(); renderDeliveries(); renderFullSummary();
+    } else showToast("Error", "red");
+  });
+
+  // COMPRAS
+  document.getElementById('purchaseForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    let product = document.getElementById('purchaseProduct').value;
+    let qty = parseFloat(document.getElementById('purchaseQty').value);
+    let cost = parseFloat(document.getElementById('purchaseCost').value);
+    let supplier = document.getElementById('purchaseSupplier').value || "Proveedor";
+    if(qty <= 0 || cost <= 0) { showToast("Datos inválidos", "red"); return; }
+    const result = await window.dataSdk.create({ type: 'purchase', product_name: product, quantity: qty, price: cost, currency: 'MXN', payment_method: 'transferencia', client: supplier, date: todayStr(), status: 'recibido' });
+    if(result.isOk) {
+      updateStock(product, qty);
+      showToast(`Compra registrada. +${qty} unidades. Nuevo stock: ${getStock(product)}`, "green");
+      document.getElementById('purchaseForm').reset();
+      renderDailyMovements(); renderFullSummary();
+    } else showToast("Error", "red");
+  });
+
+  // FACTURACIÓN
+  document.getElementById('invoiceForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let number = document.getElementById('invoiceNumber').value;
+    let client = document.getElementById('invoiceClient').value;
+    let product = document.getElementById('invoiceProduct').value;
+    let qty = parseFloat(document.getElementById('invoiceQty').value);
+    let unitPrice = parseFloat(document.getElementById('invoicePrice').value);
+    let tax = parseFloat(document.getElementById('invoiceTax').value) || 16;
+    let subtotal = qty * unitPrice;
+    let taxAmount = subtotal * (tax/100);
+    let total = subtotal + taxAmount;
+    let invoice = { id: Date.now(), number, client, product, quantity: qty, unit_price: unitPrice, subtotal, tax_percent: tax, tax_amount: taxAmount, total, date: todayStr(), time: new Date().toLocaleTimeString() };
+    invoices.push(invoice);
+    localStorage.setItem('freshcontrol_invoices', JSON.stringify(invoices));
+    renderInvoices();
+    showToast(`Factura ${number} generada`, "green");
+    document.getElementById('invoiceForm').reset();
+  });
+  function renderInvoices() {
+    let todayInv = invoices.filter(i => i.date === todayStr());
+    let container = document.getElementById('invoicesList');
+    if(!container) return;
+    container.innerHTML = todayInv.length ? todayInv.map(inv => `<div class="bg-gray-50 p-2 rounded flex justify-between"><div><b>${inv.number}</b> - ${inv.client}<br><span class="text-xs">${inv.product} x${inv.quantity}</span></div><div><span class="font-700">$${inv.total.toFixed(2)}</span><br><button onclick="downloadInvoice(${inv.id})" class="text-blue-600 text-xs">📥</button></div></div>`).join('') : '<p class="text-gray-400">Sin facturas hoy</p>';
+  }
+  window.downloadInvoice = function(id) { let inv = invoices.find(i=>i.id===id); if(inv) { let txt = `FACTURA ${inv.number}\nCliente: ${inv.client}\nTotal: $${inv.total}`; let blob = new Blob([txt], {type:'text/plain'}); let a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `factura_${inv.number}.txt`; a.click(); } };
+  function loadInvoicesFromStorage() { let stored = localStorage.getItem('freshcontrol_invoices'); if(stored) invoices = JSON.parse(stored); renderInvoices(); }
+
+  // MOVIMIENTOS DIARIOS
+  function renderDailyMovements() {
+    let movements = allRecords.filter(r => r.date === todayStr() && (r.type === 'sale' || r.type === 'purchase'));
+    let container = document.getElementById('dailyMovementsList');
+    if(!container) return;
+    container.innerHTML = movements.length ? movements.map(m => `<div class="flex justify-between p-2 border-b ${m.type === 'sale' ? 'bg-green-50' : 'bg-orange-50'}"><span>${m.type === 'sale' ? '💰' : '📦'} ${m.product_name} x${m.quantity}</span><span>$${m.price}</span></div>`).join('') : '<p class="text-gray-400">Sin movimientos hoy</p>';
+  }
+
+  // INVENTARIO TABLA
+  function renderInventoryTable() {
+    let tbody = document.getElementById('inventoryTableBody');
+    if(!tbody) return;
+    tbody.innerHTML = PRODUCTS.map(p => {
+      let stock = getStock(p.name);
+      return `<tr class="border-b"><td class="p-2">${p.emoji} ${p.name}</td><td class="p-2 font-bold ${stock <= STOCK_THRESHOLD ? 'text-red-600' : ''}">${stock} ${p.unit}</td><td>${stock <= STOCK_THRESHOLD ? '⚠️ Bajo' : '✅ Ok'}</td><td><button onclick="quickRestock('${p.name}')" class="bg-blue-100 px-2 py-1 rounded text-xs">+10</button></td></tr>`;
+    }).join('');
+  }
+  window.quickRestock = function(name) { updateStock(name, 10); showToast(`+10 ${name}`, "green"); };
+
+  // DISTRIBUCIÓN
+  function renderDeliveries() {
+    let pendientes = allRecords.filter(r => r.type === 'sale' && r.status === 'pendiente');
+    let container = document.getElementById('deliveryList');
+    let noMsg = document.getElementById('noDeliveries');
+    if(!container) return;
+    if(!pendientes.length) { container.innerHTML = ''; if(noMsg) noMsg.classList.remove('hidden'); return; }
+    if(noMsg) noMsg.classList.add('hidden');
+    container.innerHTML = pendientes.map(d => `<div class="bg-white rounded-lg p-3 shadow flex justify-between"><div>${d.product_name} x${d.quantity}<br><span class="text-xs">${d.client}</span></div><button onclick="markDelivered('${d.__backendId}')" class="bg-green-700 text-white px-3 py-1 rounded text-sm">✅ Entregar</button></div>`).join('');
+  }
+  window.markDelivered = async function(id) { let rec = allRecords.find(r=>r.__backendId===id); if(rec) { await window.dataSdk.update({...rec, status:'entregado'}); showToast("Entregado"); renderDeliveries(); } };
+
+  // RESUMEN COMPLETO (con KPI y gráficos)
+  function renderFullSummary() {
+    let todaySales = allRecords.filter(r => r.type === 'sale' && r.date === todayStr());
+    let todayPurchases = allRecords.filter(r => r.type === 'purchase' && r.date === todayStr());
+    let totalVentas = todaySales.reduce((a,b)=>a+(b.price||0),0);
+    let totalCompras = todayPurchases.reduce((a,b)=>a+(b.price||0),0);
+    let ganancia = totalVentas - totalCompras;
+    document.getElementById('totalSales').textContent = `$${totalVentas.toFixed(2)}`;
+    document.getElementById('totalPurchases').textContent = `$${totalCompras.toFixed(2)}`;
+    document.getElementById('totalProfit').textContent = `$${ganancia.toFixed(2)}`;
+    // Movimientos detallados
+    let allMoves = [...todaySales, ...todayPurchases].sort((a,b)=>b.__backendId - a.__backendId);
+    let movesDiv = document.getElementById('allMovements');
+    if(movesDiv) movesDiv.innerHTML = allMoves.map(m => `<div class="flex justify-between text-sm border-b"><span>${m.type === 'sale' ? '💰 Venta' : '📦 Compra'} - ${m.product_name} (${m.quantity})</span><span class="font-700">$${m.price}</span></div>`).join('') || '<p class="text-gray-400">Sin movimientos</p>';
+    // Gráficos solo si el canvas existe
+    let salesCanvas = document.getElementById('salesChart');
+    let categoryCanvas = document.getElementById('categoryChart');
+    if(salesCanvas && salesCanvas.getContext) {
+      if(salesChart) salesChart.destroy();
+      salesChart = new Chart(salesCanvas, { type:'bar', data:{ labels:['Ventas Hoy'], datasets:[{ label:'Monto', data:[totalVentas], backgroundColor:'#1b5e20' }] }, options:{ responsive: true } });
+    }
+    if(categoryCanvas && categoryCanvas.getContext) {
+      let catMap = {};
+      todaySales.forEach(s => { let prod = PRODUCTS.find(p=>p.name===s.product_name); let cat = prod ? prod.category : 'Otros'; catMap[cat] = (catMap[cat]||0)+s.price; });
+      if(categoryChart) categoryChart.destroy();
+      categoryChart = new Chart(categoryCanvas, { type:'doughnut', data:{ labels:Object.keys(catMap), datasets:[{ data:Object.values(catMap), backgroundColor:['#1b5e20','#e65100','#1565c0','#f57f17'] }] }, options:{ responsive: true } });
+    }
+  }
+
+  // PROMOCIONES
+  document.getElementById('promoForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let promo = { id: Date.now(), name: document.getElementById('promoName').value, discount: parseFloat(document.getElementById('promoDiscount').value), date: document.getElementById('promoDate').value, message: document.getElementById('promoMessage').value };
+    promotions.push(promo);
+    localStorage.setItem('freshcontrol_promos', JSON.stringify(promotions));
+    renderPromotions();
+    checkPromoAndShowBanner();
+    showToast("Promoción creada", "green");
+    e.target.reset();
+  });
+  function renderPromotions() {
+    let container = document.getElementById('activePromosList');
+    if(!container) return;
+    container.innerHTML = promotions.length ? promotions.map(p => `<div class="bg-yellow-50 p-2 rounded flex justify-between"><div><b>${p.name}</b> -${p.discount}%<br><span class="text-xs">${p.message || ''}</span></div><button onclick="deletePromo(${p.id})" class="text-red-500">✖</button></div>`).join('') : '<p class="text-gray-400">Sin promociones</p>';
+  }
+  window.deletePromo = function(id) { promotions = promotions.filter(p=>p.id!==id); localStorage.setItem('freshcontrol_promos',JSON.stringify(promotions)); renderPromotions(); checkPromoAndShowBanner(); showToast("Promoción eliminada"); };
+  function checkPromoAndShowBanner() {
+    let today = todayStr();
+    let active = promotions.find(p => p.date === today);
+    let banner = document.getElementById('promoBanner');
+    if(active) { banner.classList.remove('hidden'); document.getElementById('bannerTitle').textContent = active.name; document.getElementById('bannerDesc').textContent = active.message || `${active.discount}% de descuento`; document.getElementById('discountBadge').textContent = `-${active.discount}%`; }
+    else banner.classList.add('hidden');
+  }
+  function loadPromotionsFromStorage() { let stored = localStorage.getItem('freshcontrol_promos'); if(stored) promotions = JSON.parse(stored); renderPromotions(); checkPromoAndShowBanner(); }
+
+  // PROVEEDORES
+  document.getElementById('supplierForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let supplier = { id: Date.now(), name: document.getElementById('supplierName').value, phone: document.getElementById('supplierPhone').value, email: document.getElementById('supplierEmail').value, rfc: document.getElementById('supplierRFC').value, address: document.getElementById('supplierAddress').value };
+    suppliers.push(supplier);
+    localStorage.setItem('freshcontrol_suppliers', JSON.stringify(suppliers));
+    renderSuppliers();
+    showToast("Proveedor agregado", "green");
+    e.target.reset();
+  });
+  function renderSuppliers() {
+    let container = document.getElementById('suppliersList');
+    if(!container) return;
+    container.innerHTML = suppliers.length ? suppliers.map(s => `<div class="border p-2 rounded flex justify-between"><div><b>${s.name}</b><br><span class="text-xs">📞 ${s.phone || ''} ✉️ ${s.email || ''}</span></div><button onclick="deleteSupplier(${s.id})" class="text-red-500">✖</button></div>`).join('') : '<p class="text-gray-400">Sin proveedores</p>';
+  }
+  window.deleteSupplier = function(id) { suppliers = suppliers.filter(s=>s.id!==id); localStorage.setItem('freshcontrol_suppliers',JSON.stringify(suppliers)); renderSuppliers(); showToast("Proveedor eliminado"); };
+  function loadSuppliersFromStorage() { let stored = localStorage.getItem('freshcontrol_suppliers'); if(stored) suppliers = JSON.parse(stored); renderSuppliers(); }
+
+  // REDES SOCIALES
+  document.getElementById('socialForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    socialLinks = { facebook: document.getElementById('facebookUrl').value, instagram: document.getElementById('instagramUrl').value, tiktok: document.getElementById('tiktokUrl').value, youtube: document.getElementById('youtubeUrl').value };
+    localStorage.setItem('freshcontrol_social', JSON.stringify(socialLinks));
+    updateSocialLinks();
+    showToast("Redes sociales guardadas", "green");
+  });
+  function updateSocialLinks() {
+    let fb = socialLinks.facebook || "#"; let ig = socialLinks.instagram ? (socialLinks.instagram.startsWith('@') ? `https://instagram.com/${socialLinks.instagram.slice(1)}` : socialLinks.instagram) : "#";
+    let tt = socialLinks.tiktok ? (socialLinks.tiktok.startsWith('@') ? `https://tiktok.com/@${socialLinks.tiktok.slice(1)}` : socialLinks.tiktok) : "#";
+    let yt = socialLinks.youtube || "#";
+    document.getElementById('facebookLink').href = fb; document.getElementById('instagramLink').href = ig; document.getElementById('tiktokLink').href = tt; document.getElementById('youtubeLink').href = yt;
+  }
+  function loadSocialLinksFromStorage() { let stored = localStorage.getItem('freshcontrol_social'); if(stored) { socialLinks = JSON.parse(stored); updateSocialLinks(); } }
+  function updateWhatsApp(number) { let url = `https://wa.me/${number}?text=Hola%20quiero%20comprar`; document.getElementById('whatsappLink').href = url; let qrDiv = document.getElementById('whatsappQR'); if(qrDiv) qrDiv.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(url)}" class="mx-auto">`; }
+
+  // INICIALIZACIÓN
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' });
+  initInventory(); populateSelects(); renderCatalogStock(); renderInventoryTable(); checkLowStockAndNotify();
+  loadInvoicesFromStorage(); loadPromotionsFromStorage(); loadSuppliersFromStorage(); loadSocialLinksFromStorage();
+  updateWhatsApp(defaultConfig.whatsapp_number);
+  if ("Notification" in window && Notification.permission !== "granted") Notification.requestPermission();
+</script>
+</body>
+</html>
